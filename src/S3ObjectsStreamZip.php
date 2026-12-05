@@ -57,13 +57,24 @@
 
         $tmpfile = tempnam(sys_get_temp_dir(), crc32(time()));
 
-        $httpClient->request("GET", (string) $request->getUri(), array(
-          "synchronous"	=> true,
-          "sink" => fopen($tmpfile, "w+")
-        ));
+        try {
+          $httpClient->request("GET", (string) $request->getUri(), array(
+            "synchronous"	=> true,
+            "sink" => $tmpfile
+          ));
 
-        if ($stream = fopen($tmpfile, "r", false, $context)) {
-          $zip->addFileFromStream($objectName, $stream);
+          if ($stream = fopen($tmpfile, "r", false, $context)) {
+            try {
+              $zip->addFileFromStream($objectName, $stream);
+            } finally {
+              fclose($stream);
+            }
+          }
+        } finally {
+          // Remove the temporary file, even when the download or zipping fails.
+          if (is_file($tmpfile)) {
+            unlink($tmpfile);
+          }
         }
       }
 
